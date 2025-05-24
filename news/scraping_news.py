@@ -15,7 +15,13 @@ from datetime import datetime, timedelta
 import re
 import csv
 import os
+import logging
+from selenium.common.exceptions import TimeoutException, WebDriverException
 
+# 로깅 설정
+logging.getLogger('selenium').setLevel(logging.ERROR)
+logging.getLogger('urllib3').setLevel(logging.ERROR)
+logging.getLogger('webdriver_manager').setLevel(logging.ERROR)
 
 class BaseCollector:
     def __init__(self, filename):
@@ -30,7 +36,7 @@ class BaseCollector:
         self.filename = filename
 
     def _random_delay(self):
-        time.sleep(random.uniform(1.0, 3.0))
+        time.sleep(random.uniform(2, 4))
 
     def _check_session(self):
         self.request_count += 1
@@ -56,7 +62,7 @@ class BaseCollector:
         options.add_argument('--disable-extensions')
         options.add_argument('--disable-popup-blocking')
         options.add_argument('--disable-notifications')
-        options.add_argument('--headless')
+        # options.add_argument('--headless')
         options.add_argument('--disable-gpu')
         options.add_argument('--no-sandbox')
         options.add_argument('--disable-dev-shm-usage')
@@ -161,6 +167,8 @@ class LinkCollector(BaseCollector):
             print("저장이 완료되었습니다. 프로그램을 종료합니다.")
             exit(0)
 
+# --------------------------------------------------------------------------------------------------------------
+
 class ContentCollector(BaseCollector):
     def __init__(self, input_filename='news/news_links_2023.csv', output_filename='news/news_content_2023.csv'):
         super().__init__(output_filename)
@@ -171,44 +179,121 @@ class ContentCollector(BaseCollector):
     def clean_content(self, content):
         if not content:
             return None
+
+        print("✅ clean_content: 본문 태그 정리 시작")
+
         
         for tag in content.find_all('strong', class_='media_end_summary'):
             tag.decompose()
-        
-        for tag in content.find_all(['table', 'script', 'style', 'aside', 'footer']):
+        for tag in content.find_all('span', class_='end_photo_org'):
             tag.decompose()
+        for tag in content.find_all(['table', 'script', 'style', 'aside', 'footer', 'em', 'img']):
+            tag.decompose()
+        for tag in content.find_all('span', attrs={'data-lang': 'en'}):
+            tag.unwrap()
 
-        paragraphs = [p.get_text(strip=True) for p in content.select("span.article_p")]
-        text = '\n'.join(paragraphs)
+        # br 태그는 명시적으로 줄바꿈으로 대체
+        for br in content.find_all('br'):
+            br.replace_with('enter')
 
-        text = re.sub(r'([가-힣])([A-Za-z])', r'\1 \2', text)
-        text = re.sub(r'([A-Za-z])([가-힣])', r'\1 \2', text)
-
-        return text.strip()
+        # 모든 텍스트 노드를 하나로 붙이고, 중간의 불필요한 \n 제거
+        text = content.get_text(separator='', strip=True)
+        
+        text = text.replace('enter', '\n')
+        
+        # 출처 및 기자 정보 제거 (중복 제거하고 정리)
+        # 1. 괄호 안에 있는 출처 정보 (대표적인 패턴들)
+        text = re.sub(r'【[^】]*】', '', text)  # 【파이낸셜뉴스 실리콘밸리=홍창기 특파원】 패턴
+        text = re.sub(r'\([^)]*=[^)]*(?:기자|디자이너|특파원)[^)]*\)', '', text)  # (서울=뉴스1) 김민석 기자 = 패턴
+        text = re.sub(r'\[[^]]*=[^]]*(?:기자|특파원)\]', '', text)  # [뉴욕=이데일리 김상윤 특파원] 패턴
+        text = re.sub(r'\[[^\]]*(?:기자|특파원|디자이너)\]', '', text)  # [이데일리 정다슬 기자] 패턴
+        text = re.sub(r'\[[^=]*=[^]]+\]', '', text)  # [서울=뉴시스] 패턴 (장소=출처)
+        
+        # 2. 직접적인 기자 이름 패턴
+        text = re.sub(r'(?:\s|\n)[가-힣]+\s+(?:기자|특파원|디자이너)\s*=\s*', '', text)  # 박형기 기자 = 패턴
+        
+        # 3. 이메일 주소 제거
+        text = re.sub(r'[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+', '', text)
+        
+        # 4. 남은 괄호 형태의 출처 정보
+        text = re.sub(r'\([^=]*=[^)]*\)', '', text)
+        
+        # 연속된 줄바꿈 처리 및 공백 정리 (마지막에 한 번만 수행)
+        text = re.sub(r'\n\s*\n', '\n', text)
+        text = re.sub(r' +', ' ', text)  # 연속된 공백 하나로
+        
+        # 각 줄의 앞뒤 공백 제거
+        text = '\n'.join(line.strip() for line in text.splitlines())
+        
+        return text
 
     def get_news(self, url):
         options = self.set_options()
-        driver = webdriver.Chrome(service=Service(ChromeDriverManager().install()), options=options)
-        
         try:
+            service = Service()
+            driver = webdriver.Chrome(service=service, options=options)
+        except Exception as e:
+            print(f"❌ ChromeDriver 초기화 실패: {e}")
+            print("👉 ChromeDriverManager를 통한 재시도")
+            service = Service(ChromeDriverManager().install())
+            driver = webdriver.Chrome(service=service, options=options)
+
+        try:
+            self._random_delay()
+            print(f"🔗 페이지 요청 중: {url}")
             driver.get(url)
+            
+
+            self._random_delay()
+
             self._check_session()
             self._random_delay()
 
             soup = BeautifulSoup(driver.page_source, "html.parser")
-            title = soup.select_one("h2.media_end_head_headline") or soup.select_one("h3.media_end_head_headline")
-            content = soup.select_one("div#newsct_article")
+
+            title = (
+                soup.select_one("h2.media_end_head_headline")
+                or soup.select_one("h3.media_end_head_headline")
+                or soup.select_one("#ct > div.media_end_head.go_trans > div_media_end_head_title > h2")
+            )
+
+            if title:
+                print(f"✅ 제목 추출 성공: {title.get_text(strip=True)}")
+            else:
+                print(f"❌ 제목 추출 실패: {url}")
+
+            content = (
+                soup.select_one("div#newsct_article")
+                or soup.select_one("article#dic_area")
+                or soup.select_one("#articeBody")
+            )
+
+            if content:
+                print("✅ 본문 태그 추출 성공 (clean_content로 전달)")
+            else:
+                print(f"❌ 본문 태그 추출 실패: {url}")
+
             content_clean = self.clean_content(content)
+
+            if content_clean:
+                print(f"✅ 본문 정제 성공 (글자 수: {len(content_clean)}자)")
+            else:
+                print(f"❌ 본문 정제 실패: {url}")
 
             if title and content_clean:
                 return {
                     'title': title.get_text(strip=True),
                     'content': content_clean
                 }
+
+            print(f"❌ 최종 결과 반환 실패: {url}")
             return None
 
+        except WebDriverException as e:
+            print(f"❌ WebDriverException 발생: {url} - {str(e)}")
+            return None
         except Exception as e:
-            print(f"오류 발생: {e}")
+            print(f"❌ 예외 발생: {url} - {str(e)}")
             return None
         finally:
             driver.quit()
@@ -219,57 +304,117 @@ class ContentCollector(BaseCollector):
         
         news_data = self.get_news(url)
         if news_data:
+            print(f"처리 완료: {url}")
             return [date, url, news_data['title'], news_data['content']]
-        return [date, url, '', '']
+        return [date, url, '', '']  # 처리 실패시 빈 문자열 반환
 
-    def process_news_content(self):
-        try:
+    def prepare_content_file(self):
+        if os.path.exists(self.filename):  # 파일이 있을 때 초기화 X
+            print(f"{self.filename} 파일이 이미 존재합니다. 초기화를 건너뜁니다.")
+            return False
+            
+        try:  # 초기화
+            print(f"{self.input_filename} 파일을 기반으로 {self.filename} 파일을 초기화합니다.")
+            
             # URL 목록 읽기
             with open(self.input_filename, 'r', encoding='utf-8') as f:
                 reader = csv.reader(f)
-                next(reader)  # 헤더 건너뛰기
+                headers = next(reader)  # 헤더 읽기
                 rows = list(reader)
+            
+            # title, content 빈 문자열로 초기화
+            with open(self.filename, 'w', newline='', encoding='utf-8') as f:
+                writer = csv.writer(f)
+                writer.writerow(['date', 'url', 'title', 'content'])  # 헤더 작성
+                
+                # date와 url만 복사하고 title과 content는 비워둠
+                for row in rows:
+                    if len(row) >= 2:
+                        writer.writerow([row[0], row[1], '', ''])
+                    
+            print(f"{len(rows)}개의 링크를 {self.filename}에 초기화했습니다.")
+            return True
+            
+        except Exception as e:
+            print(f"content 파일 초기화 중 오류 발생: {e}")
+            return False
 
+    def process_news_content(self):
+        try:
+            # 1. content 파일이 없으면 초기화
+            self.prepare_content_file()
+            
+            # 2. content 파일 읽기
+            content_data = []
+            empty_rows = []
+            
+            with open(self.filename, 'r', encoding='utf-8') as f:
+                reader = csv.reader(f)
+                headers = next(reader)  # 헤더 읽기
+                
+                for i, row in enumerate(reader):
+                    content_data.append(row)
+                    
+                    # title이나 content가 비어있는 행 찾기
+                    if len(row) < 4 or not row[2] or not row[3]:
+                        empty_rows.append((i, row[:2]))  # (인덱스, [date, url])
+            
+            if not empty_rows:
+                print("처리할 빈 내용이 없습니다. 모든 뉴스가 이미 수집되었습니다.")
+                return
+                
+            print(f"총 {len(content_data)}개 중 {len(empty_rows)}개의 빈 내용이 있습니다.")
+            
+            # 3. 빈 내용이 있는 URL만 처리
+            processed = 0
+            total = len(empty_rows)
+            
             # 다중 스레드로 처리
             with ThreadPoolExecutor(max_workers=self.max_workers) as executor:
-                future_to_url = {executor.submit(self.process_single_news, row): row for row in rows}
+                future_to_idx = {executor.submit(self.process_single_news, row[1]): row[0] for row in empty_rows}
                 
-                for future in as_completed(future_to_url):
+                for future in as_completed(future_to_idx):
+                    idx = future_to_idx[future]
                     try:
                         result = future.result()
-                        self.processed_news.append(result)
+                        processed += 1
                         
-                        # 중간 저장
-                        if len(self.processed_news) >= self.save_interval:
-                            self.save_to_csv(self.processed_news, ['date', 'url', 'title', 'content'])
-                            self.processed_news = []
+                        if result and len(result) >= 4 and result[2] and result[3]:
+                            # 원본 데이터의 해당 행 업데이트
+                            content_data[idx] = result
+                            print(f"✅ [{processed}/{total}] 처리 성공: {result[1]}")
+                        else:
+                            print(f"❌ [{processed}/{total}] 처리 실패: {empty_rows[future_to_idx[future]][1][1]}")
+                        
+                        # 중간 저장 (매 10개 처리 후)
+                        if processed % self.save_interval == 0:
+                            self.save_to_csv(content_data, headers, mode='w')
+                            print(f"📝 중간 저장 완료: {processed}/{total}")
                             
                     except Exception as e:
-                        print(f"URL 처리 중 오류 발생: {e}")
-
-            # 남은 데이터 저장
-            if self.processed_news:
-                self.save_to_csv(self.processed_news, ['date', 'url', 'title', 'content'])
-                
+                        print(f"❌ URL 처리 중 오류 발생: {e}")
+                        processed += 1
+            
+            # 최종 저장
+            self.save_to_csv(content_data, headers, mode='w')
+            print(f"📝 최종 저장 완료: 총 {processed}/{total} 처리됨")
+            
         except Exception as e:
-            print(f"본문 처리 중 오류 발생: {e}")
-            if self.processed_news:
-                self.save_to_csv(self.processed_news, ['date', 'url', 'title', 'content'])
+            print(f"❌ 본문 처리 중 오류 발생: {e}")
 
 if __name__ == "__main__":
     # 링크 수집
-    # link_collector = LinkCollector('news/news_links_2023.csv')
+    # link_collector = LinkCollector('news/news_links_sorted_2023.csv')
     # start_date = datetime(2023, 1, 1)
     # end_date = datetime(2023, 12, 31)
     # link_collector.collect_links_by_date_range(start_date, end_date)
     
     # 본문 수집
     content_collector = ContentCollector(
-        input_filename='news/news_links_2023.csv',
+        input_filename='news/news_links_sorted_2023.csv',
         output_filename='news/news_content_2023.csv'
     )
     content_collector.process_news_content()
-
     
 
  
