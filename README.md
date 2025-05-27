@@ -87,5 +87,14 @@ pip install -r requirements.txt
  ┃ ┣ 📂archive
  ┃ ┃ ┗ 📜.DS_Store
  ┃ ┗ 📜.DS_Store
+ ┣ 📂stock  → 주가 데이터 (2022~2024)
+ ┃ ┣ 📂archive  → 기타
+ ┃ ┃ ┣ 📜qqq_stock_2020~2024.csv
+ ┃ ┃ ┣ 📜spy_stock_2020~2024.csv
+ ┃ ┃ ┗ 📜xlf_stock_2020~2024.csv
+ ┃ ┣ 📜.DS_Store
+ ┃ ┣ 📜qqq_stock.csv
+ ┃ ┣ 📜spy_stock.csv
+ ┃ ┗ 📜xlf_stock.csv
  ┗ 📜.DS_Store
 ```
