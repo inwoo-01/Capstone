@@ -26,18 +26,16 @@ pip install -r requirements.txt
 ---
 
 ## 3. data
- ```
- 📦data
- ┣ 📂archive  → 기타
+```
+📦data
+ ┣ 📂archive
  ┃ ┣ 📂bigkinds2022~2024
  ┃ ┣ 📜.DS_Store
  ┃ ┗ 📜investing_news_links_sp500.csv
- ┣ 📂global_economy  → naver 글로벌 경제 기사
- ┃ ┣ 📂archive  → 기타
- ┃ ┃ ┣ 📜news_links_2023.csv
- ┃ ┃ ┣ 📜news_links_2024.csv
+ ┣ 📂global_economy
+ ┃ ┣ 📂archive
  ┃ ┃ ┗ 📜news_representative_2023.csv
- ┃ ┣ 📂embedded_news  → 임베딩된 뉴스
+ ┃ ┣ 📂embedded_news  🔔 임베딩 완료된 뉴스
  ┃ ┃ ┣ 📂2022
  ┃ ┃ ┣ 📂2023
  ┃ ┃ ┃ ┣ 📜news_embeddings_2023-01.npy
@@ -47,51 +45,65 @@ pip install -r requirements.txt
  ┃ ┃ ┃ ┗ 📜news_embeddings_2023-05.npy
  ┃ ┃ ┣ 📂2024
  ┃ ┃ ┗ 📜.DS_Store
- ┃ ┣ 📂raw_news  → 원본 뉴스
+ ┃ ┣ 📂raw_news  🔔 원본 뉴스 (연도 폴더는 월별로 나누어 content까지 추출한 것) ✅ 수집완료
+ ┃ ┃ ┣ 📂2022  ✅ 수집완료
+ ┃ ┃ ┣ 📂2023  ✅ 수집완료
+ ┃ ┃ ┣ 📂2024  ✅ 수집완료
+ ┃ ┃ ┣ 📜.DS_Store
+ ┃ ┃ ┣ 📜news_links_2022.csv
+ ┃ ┃ ┣ 📜news_links_2023.csv
+ ┃ ┃ ┣ 📜news_links_2024.csv
+ ┃ ┃ ┣ 📜news_links_sorted_2022.csv
+ ┃ ┃ ┗ 📜news_links_sorted_2024.csv
+ ┃ ┣ 📂sentiment  🔔 감정 점수
  ┃ ┃ ┣ 📂2022
  ┃ ┃ ┣ 📂2023
- ┃ ┃ ┃ ┣ 📜news_content_2023-01.csv
- ┃ ┃ ┃ ┣ 📜news_content_2023-02.csv
- ┃ ┃ ┃ ┣ 📜news_content_2023-03.csv
- ┃ ┃ ┃ ┣ 📜news_content_2023-04.csv
- ┃ ┃ ┃ ┣ 📜news_content_2023-05.csv
- ┃ ┃ ┃ ┣ 📜news_content_2023-06.csv
- ┃ ┃ ┃ ┣ 📜news_content_2023-07.csv
- ┃ ┃ ┃ ┣ 📜news_content_2023-08.csv
- ┃ ┃ ┃ ┣ 📜news_content_2023-09.csv
- ┃ ┃ ┃ ┣ 📜news_content_2023-10.csv
- ┃ ┃ ┃ ┣ 📜news_content_2023-11.csv
- ┃ ┃ ┃ ┗ 📜news_content_2023-12.csv
  ┃ ┃ ┣ 📂2024
  ┃ ┃ ┗ 📜.DS_Store
- ┃ ┣ 📜.DS_Store
- ┃ ┣ 📜news_content_2023.csv  → 1년치 (date,url,title,content)
- ┃ ┣ 📜news_links_sorted_2023.csv  → 1년치 (date,url)
- ┃ ┗ 📜news_links_sorted_2024.csv
- ┣ 📂keyword_news  → 민성씨 키워드 뉴스
+ ┃ ┗ 📜.DS_Store
+ ┣ 📂keyword_news
  ┃ ┣ 📂QQQ
- ┃ ┃ ┣ 📂embedded_news  → 임베딩된 뉴스
+ ┃ ┃ ┣ 📂embedded_news
  ┃ ┃ ┃ ┣ 📂2022
  ┃ ┃ ┃ ┣ 📂2023
  ┃ ┃ ┃ ┣ 📂2024
  ┃ ┃ ┃ ┗ 📜.DS_Store
- ┃ ┃ ┣ 📂raw_news  → 원본 뉴스 (월별로 나누어서 저장)
+ ┃ ┃ ┣ 📂raw_news
+ ┃ ┃ ┃ ┣ 📂2022
+ ┃ ┃ ┃ ┣ 📂2023
+ ┃ ┃ ┃ ┣ 📂2024
+ ┃ ┃ ┃ ┗ 📜.DS_Store
+ ┃ ┃ ┣ 📂sentiment
  ┃ ┃ ┃ ┣ 📂2022
  ┃ ┃ ┃ ┣ 📂2023
  ┃ ┃ ┃ ┣ 📂2024
  ┃ ┃ ┃ ┗ 📜.DS_Store
  ┃ ┃ ┣ 📜.DS_Store
  ┃ ┃ ┣ 📜QQQ_content_2022.csv
+ ┃ ┃ ┣ 📜QQQ_content_2023.csv
+ ┃ ┃ ┣ 📜QQQ_content_2024.csv
  ┃ ┃ ┣ 📜QQQ_links_2022.csv
- ┃ ┃ ┗ 📜QQQ_representative_2022.csv
+ ┃ ┃ ┣ 📜QQQ_links_2023.csv
+ ┃ ┃ ┗ 📜QQQ_links_2024.csv
+ ┃ ┣ 📂SPY
+ ┃ ┃ ┣ 📜SPY_content_2022.csv
+ ┃ ┃ ┣ 📜SPY_content_2023.csv
+ ┃ ┃ ┣ 📜SPY_content_2024.csv
+ ┃ ┃ ┣ 📜SPY_links_2022.csv
+ ┃ ┃ ┣ 📜SPY_links_2023.csv
+ ┃ ┃ ┗ 📜SPY_links_2024.csv
+ ┃ ┣ 📂XLF
+ ┃ ┃ ┣ 📜XLF_content_2022.csv
+ ┃ ┃ ┣ 📜XLF_content_2023.csv
+ ┃ ┃ ┣ 📜XLF_content_2024.csv
+ ┃ ┃ ┣ 📜XLF_links_2022.csv
+ ┃ ┃ ┣ 📜XLF_links_2023.csv
+ ┃ ┃ ┗ 📜XLF_links_2024.csv
  ┃ ┣ 📂archive
  ┃ ┃ ┗ 📜.DS_Store
  ┃ ┗ 📜.DS_Store
- ┣ 📂stock  → 주가 데이터 (2022~2024)
- ┃ ┣ 📂archive  → 기타
- ┃ ┃ ┣ 📜qqq_stock_2020~2024.csv
- ┃ ┃ ┣ 📜spy_stock_2020~2024.csv
- ┃ ┃ ┗ 📜xlf_stock_2020~2024.csv
+ ┣ 📂stock
+ ┃ ┣ 📂archive
  ┃ ┣ 📜.DS_Store
  ┃ ┣ 📜qqq_stock.csv
  ┃ ┣ 📜spy_stock.csv
