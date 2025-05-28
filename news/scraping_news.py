@@ -174,14 +174,26 @@ class ContentCollector(BaseCollector):
         super().__init__(output_filename)
         self.input_filename = input_filename
         self.processed_news = []
-        self.max_workers = 5  # 동시 처리할 URL 수
+        self.max_workers = 5  # 동적 수집 기본값
+        self.use_static = False  # 정적/동적 수집 모드 설정
+
+    def set_static_mode(self, use_static=True):
+        """정적/동적 수집 모드 설정"""
+        self.use_static = use_static
+        if use_static:
+            self.max_workers = 10  # 정적 수집시 더 많은 워커 사용
+        else:
+            self.max_workers = 5   # 동적 수집시 기본 워커 수
 
     def clean_content(self, content):
         if not content:
             return None
 
         print("✅ clean_content: 본문 태그 정리 시작")
-
+        
+        # 기사 내용 요약 제거
+        for div in content.find_all('div', style=lambda x: x and 'border:1px solid #ca7f8d' in x):
+            div.decompose()
         
         for tag in content.find_all('strong', class_='media_end_summary'):
             tag.decompose()
@@ -201,22 +213,21 @@ class ContentCollector(BaseCollector):
         
         text = text.replace('enter', '\n')
         
-        # 출처 및 기자 정보 제거 (중복 제거하고 정리)
-        # 1. 괄호 안에 있는 출처 정보 (대표적인 패턴들)
-        text = re.sub(r'【[^】]*】', '', text)  # 【파이낸셜뉴스 실리콘밸리=홍창기 특파원】 패턴
-        text = re.sub(r'\([^)]*=[^)]*(?:기자|디자이너|특파원)[^)]*\)', '', text)  # (서울=뉴스1) 김민석 기자 = 패턴
-        text = re.sub(r'\[[^]]*=[^]]*(?:기자|특파원)\]', '', text)  # [뉴욕=이데일리 김상윤 특파원] 패턴
-        text = re.sub(r'\[[^\]]*(?:기자|특파원|디자이너)\]', '', text)  # [이데일리 정다슬 기자] 패턴
-        text = re.sub(r'\[[^=]*=[^]]+\]', '', text)  # [서울=뉴시스] 패턴 (장소=출처)
-        
-        # 2. 직접적인 기자 이름 패턴
-        text = re.sub(r'(?:\s|\n)[가-힣]+\s+(?:기자|특파원|디자이너)\s*=\s*', '', text)  # 박형기 기자 = 패턴
-        
-        # 3. 이메일 주소 제거
+        # 출처 및 기자 정보 제거
+        text = re.sub(r'【[^】]*】', '', text)
+        text = re.sub(r'\([^)]*=[^)]*(?:기자|디자이너|특파원)[^)]*\)', '', text)
+        text = re.sub(r'\[[^]]*=[^]]*(?:기자|특파원)\]', '', text)
+        text = re.sub(r'\[[^\]]*(?:기자|특파원|디자이너)\]', '', text)
+        text = re.sub(r'\[[^=]*=[^]]+\]', '', text)
+        text = re.sub(r'(?:\s|\n)[가-힣]+\s+(?:기자|특파원|디자이너)\s*=\s*', '', text)
         text = re.sub(r'[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+', '', text)
-        
-        # 4. 남은 괄호 형태의 출처 정보
         text = re.sub(r'\([^=]*=[^)]*\)', '', text)
+        
+        # 대괄호로 둘러싸인 언론사 이름과 편집자주 제거
+        text = re.sub(r'^\[[^\]]*(?:뉴스|편집자주)\]', '', text)
+        
+        # 연속된 큰따옴표를 하나로 정리
+        text = re.sub(r'""+', '"', text)
         
         # 연속된 줄바꿈 처리 및 공백 정리 (마지막에 한 번만 수행)
         text = re.sub(r'\n\s*\n', '\n', text)
@@ -228,6 +239,70 @@ class ContentCollector(BaseCollector):
         return text
 
     def get_news(self, url):
+        if self.use_static:
+            return self.get_news_static(url)
+        else:
+            return self.get_news_dynamic(url)
+
+    
+    def get_news_static(self, url):  # 정적으로 뉴스 수집
+        try:
+            self._random_delay()
+            print(f"🔗 페이지 요청 중: {url}")
+            
+            headers = {'User-Agent': self.ua.random}
+            response = self.session.get(url, headers=headers)
+            response.raise_for_status()
+            
+            self._check_session()
+            self._random_delay()
+
+            soup = BeautifulSoup(response.text, "html.parser")
+
+            title = (
+                soup.select_one("h2.media_end_head_headline")
+                or soup.select_one("h3.media_end_head_headline")
+                or soup.select_one("#ct > div.media_end_head.go_trans > div_media_end_head_title > h2")
+            )
+
+            if title:
+                print(f"✅ 제목 추출 성공: {title.get_text(strip=True)}")
+            else:
+                print(f"❌ 제목 추출 실패: {url}")
+
+            content = (
+                soup.select_one("div#newsct_article")
+                or soup.select_one("article#dic_area")
+                or soup.select_one("#articeBody")
+            )
+
+            if content:
+                print("✅ 본문 태그 추출 성공 (clean_content로 전달)")
+            else:
+                print(f"❌ 본문 태그 추출 실패: {url}")
+
+            content_clean = self.clean_content(content)
+
+            if content_clean:
+                print(f"✅ 본문 정제 성공 (글자 수: {len(content_clean)}자)")
+            else:
+                print(f"❌ 본문 정제 실패: {url}")
+
+            if title and content_clean:
+                return {
+                    'title': title.get_text(strip=True),
+                    'content': content_clean
+                }
+
+            print(f"❌ 최종 결과 반환 실패: {url}")
+            return None
+
+        except Exception as e:
+            print(f"❌ 예외 발생: {url} - {str(e)}")
+            return None
+
+
+    def get_news_dynamic(self, url):  # 동적으로 뉴스 수집
         options = self.set_options()
         try:
             service = Service()
@@ -243,9 +318,7 @@ class ContentCollector(BaseCollector):
             print(f"🔗 페이지 요청 중: {url}")
             driver.get(url)
             
-
             self._random_delay()
-
             self._check_session()
             self._random_delay()
 
@@ -409,11 +482,15 @@ if __name__ == "__main__":
     # end_date = datetime(2023, 12, 31)
     # link_collector.collect_links_by_date_range(start_date, end_date)
     
-    # 본문 수집
+    # 본문 수집 (정적/동적 모드 선택 가능)
     content_collector = ContentCollector(
-        input_filename='news/news_links_sorted_2023.csv',
-        output_filename='news/news_content_2023.csv'
+        input_filename='data/global_economy/2023_news/news_content_2023-06.csv',
+        output_filename='data/global_economy/2023_news/news_content_2023-06.csv'
     )
+    
+    # 정적 모드로 설정 (기본값은 동적 모드)
+    content_collector.set_static_mode(True)
+    
     content_collector.process_news_content()
     
 
