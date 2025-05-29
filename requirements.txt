@@ -3,4 +3,7 @@ webdriver-manager==4.0.1
 pandas==2.2.1
 python-dotenv==1.0.1
 sentence-transformers==2.5.1
-numpy==1.26.4 
+numpy==1.26.4
+torch==2.6.0
+transformers==4.49.0
+tqdm==4.67.1 

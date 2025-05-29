@@ -31,8 +31,8 @@ class BaseCollector:
         self.request_count = 0  # 요청 횟수 초기화
         self.max_requests_per_session = 30  # 세션당 최대 요청 횟수
         self.session_delay = 60  # 세션 간격
-        self.long_delay_interval = 5  # 긴 휴식 간격
-        self.long_delay_time = 180  # 긴 휴식 시간
+        # self.long_delay_interval = 5  # 긴 휴식 간격
+        # self.long_delay_time = 180  # 긴 휴식 시간
         self.filename = filename
 
     def _random_delay(self):
@@ -41,12 +41,14 @@ class BaseCollector:
     def _check_session(self):
         self.request_count += 1
         if self.request_count >= self.max_requests_per_session:
-            if self.request_count % (self.max_requests_per_session * self.long_delay_interval) == 0:
-                print(f"긴 휴식: {self.long_delay_time}초 대기 중...")
-                time.sleep(self.long_delay_time)
-            else:
-                print(f"짧은 휴식: {self.session_delay}초 대기 중...")
-                time.sleep(self.session_delay)
+            # if self.request_count % (self.max_requests_per_session * self.long_delay_interval) == 0:
+            #     print(f"긴 휴식: {self.long_delay_time}초 대기 중...")
+            #     time.sleep(self.long_delay_time)
+            # else:
+            #     print(f"짧은 휴식: {self.session_delay}초 대기 중...")
+            #     time.sleep(self.session_delay)
+            print(f"휴식: {self.session_delay}초 대기 중...")
+            time.sleep(self.session_delay)
             
             self.session = requests.Session()
             self.request_count = 0
@@ -62,7 +64,7 @@ class BaseCollector:
         options.add_argument('--disable-extensions')
         options.add_argument('--disable-popup-blocking')
         options.add_argument('--disable-notifications')
-        # options.add_argument('--headless')
+        options.add_argument('--headless')
         options.add_argument('--disable-gpu')
         options.add_argument('--no-sandbox')
         options.add_argument('--disable-dev-shm-usage')
@@ -92,33 +94,45 @@ class LinkCollector(BaseCollector):
     def get_news_links(self, date):
         print(f"< 날짜: {date} 시작 >")
         options = self.set_options()
-        driver = webdriver.Chrome(service=Service(ChromeDriverManager().install()), options=options)
+        try:
+            service = Service()
+            driver = webdriver.Chrome(service=service, options=options)
+        except Exception as e:
+            print(f"❌ ChromeDriver 초기화 실패: {e}")
+            print("👉 ChromeDriverManager를 통한 재시도")
+            service = Service(ChromeDriverManager().install())
+            driver = webdriver.Chrome(service=service, options=options)
         
         try:
             URL = "https://news.naver.com/breakingnews/section/101/262?date=" + str(date)
             driver.get(URL)
-            self._check_session()
-            self._random_delay()
+            # self._check_session()  # 봇 차단 방지용 세션 체크
+            # self._random_delay()   # 봇 차단 방지용 랜덤 딜레이
 
             wait = WebDriverWait(driver, 5)
             last_height = driver.execute_script("return document.body.scrollHeight")
 
-            while True:
+            while True:  # 더보기 버튼 찾기
+                # 일반 스크롤 사용 (부드러운 스크롤 대신)
                 driver.execute_script("window.scrollTo(0, document.body.scrollHeight);")
-                self._random_delay()
+                # self._random_delay()   # 봇 차단 방지용 랜덤 딜레이
                 
+                # 새로운 높이 계산
                 new_height = driver.execute_script("return document.body.scrollHeight")
                 
+                # 스크롤이 실제로 내려갔는지 확인
                 if new_height == last_height:
                     try:
                         more_btn = wait.until(EC.presence_of_element_located((By.CLASS_NAME, "_CONTENT_LIST_LOAD_MORE_BUTTON")))
                         if more_btn.is_displayed():
                             more_btn.click()
-                            self._random_delay()
-                            self._check_session()
+                            # print("더보기 버튼 클릭")
+                            # self._random_delay()   # 봇 차단 방지용 랜덤 딜레이
+                            # self._check_session()  # 봇 차단 방지용 세션 체크
                         else:
                             break
                     except:
+                        # print("더보기 버튼 X")
                         break
                 
                 last_height = new_height
@@ -247,15 +261,15 @@ class ContentCollector(BaseCollector):
     
     def get_news_static(self, url):  # 정적으로 뉴스 수집
         try:
-            self._random_delay()
+            # self._random_delay()   # 봇 차단 방지용 랜덤 딜레이
             print(f"🔗 페이지 요청 중: {url}")
             
             headers = {'User-Agent': self.ua.random}
             response = self.session.get(url, headers=headers)
             response.raise_for_status()
             
-            self._check_session()
-            self._random_delay()
+            # self._check_session()  # 봇 차단 방지용 세션 체크
+            # self._random_delay()   # 봇 차단 방지용 랜덤 딜레이
 
             soup = BeautifulSoup(response.text, "html.parser")
 
@@ -314,13 +328,13 @@ class ContentCollector(BaseCollector):
             driver = webdriver.Chrome(service=service, options=options)
 
         try:
-            self._random_delay()
+            # self._random_delay()   # 봇 차단 방지용 랜덤 딜레이
             print(f"🔗 페이지 요청 중: {url}")
             driver.get(url)
             
-            self._random_delay()
-            self._check_session()
-            self._random_delay()
+            # self._random_delay()   # 봇 차단 방지용 랜덤 딜레이
+            # self._check_session()  # 봇 차단 방지용 세션 체크
+            # self._random_delay()   # 봇 차단 방지용 랜덤 딜레이
 
             soup = BeautifulSoup(driver.page_source, "html.parser")
 
@@ -477,22 +491,29 @@ class ContentCollector(BaseCollector):
 
 if __name__ == "__main__":
     # 링크 수집
-    # link_collector = LinkCollector('news/news_links_sorted_2023.csv')
-    # start_date = datetime(2023, 1, 1)
-    # end_date = datetime(2023, 12, 31)
+    # link_collector = LinkCollector('data/global_economy/raw_news/news_links_2022.csv')
+    # start_date = datetime(2022, 1, 1)
+    # end_date = datetime(2022, 12, 31)
     # link_collector.collect_links_by_date_range(start_date, end_date)
     
+    # ⭐ 기간 설정 잘못함. 2024년 1월부터 6월까지 수집해야 함. + 2022년 전체
+    
     # 본문 수집 (정적/동적 모드 선택 가능)
-    content_collector = ContentCollector(
-        input_filename='data/global_economy/2023_news/news_content_2023-06.csv',
-        output_filename='data/global_economy/2023_news/news_content_2023-06.csv'
-    )
-    
-    # 정적 모드로 설정 (기본값은 동적 모드)
-    content_collector.set_static_mode(True)
-    
-    content_collector.process_news_content()
-    
-
- 
-
+    for month in range(1, 7):  # 7월부터 12월까지
+        print(f"\n{'='*50}")
+        print(f"📅 {month}월 데이터 수집 시작")
+        print(f"{'='*50}\n")
+        
+        content_collector = ContentCollector(
+            input_filename=f'data/global_economy/raw_news/2024/news_content_2024-{month:02d}.csv',
+            output_filename=f'data/global_economy/raw_news/2024/news_content_2024-{month:02d}.csv'
+        )
+        
+        # 정적 모드로 설정 (기본값은 동적 모드)
+        content_collector.set_static_mode(True)
+        
+        content_collector.process_news_content()
+        
+        print(f"\n{'='*50}")
+        print(f"✅ {month}월 데이터 수집 완료")
+        print(f"{'='*50}\n")
