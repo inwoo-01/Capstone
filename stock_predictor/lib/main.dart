@@ -1,16 +1,31 @@
+import 'screens/signup_screen.dart';
+import 'screens/id_password_recovery_screen.dart';
+import 'screens/settings_screen.dart';
 import 'package:flutter/material.dart';
-import 'package:firebase_core/firebase_core.dart';
-import 'package:firebase_auth/firebase_auth.dart';
-import 'firebase_options.dart';
 
-void main() async {
-  WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-  runApp(const MyApp());
+class ThemeModeNotifier extends ValueNotifier<ThemeMode> {
+  ThemeModeNotifier() : super(ThemeMode.system);
+
+  void toggle(bool isDarkMode) {
+    value = isDarkMode ? ThemeMode.dark : ThemeMode.light;
+  }
 }
 
+void main() {
+  final themeModeNotifier = ThemeModeNotifier();
+  runApp(ValueListenableBuilder<ThemeMode>(
+    valueListenable: themeModeNotifier,
+    builder: (context, mode, _) {
+      return MyApp(themeMode: mode, onToggleTheme: themeModeNotifier.toggle);
+    },
+  ));
+} 
+
 class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+  final ThemeMode themeMode;
+  final ValueChanged<bool> onToggleTheme;
+
+  const MyApp({super.key, required this.themeMode, required this.onToggleTheme});
 
   @override
   Widget build(BuildContext context) {
@@ -19,19 +34,23 @@ class MyApp extends StatelessWidget {
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: const Color.fromARGB(255, 143, 143, 143)),
         useMaterial3: true,
+        brightness: Brightness.light,
       ),
-      home: StreamBuilder<User?>(
-        stream: FirebaseAuth.instance.authStateChanges(),
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (snapshot.hasData) {
-            return HomeScreen(onSettingsChanged: (_) {});
-          }
-          return const LoginScreen();
-        },
+      darkTheme: ThemeData(
+        brightness: Brightness.dark,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: Color.fromARGB(255, 143, 143, 143),
+          brightness: Brightness.dark,
+        ),
+        useMaterial3: true,
+        appBarTheme: AppBarTheme(
+          backgroundColor: Colors.black,
+          foregroundColor: Colors.white,
+        ),
+        scaffoldBackgroundColor: Color(0xFF121212),
       ),
+      themeMode: themeMode,
+      home: LoginScreen(onToggleTheme: onToggleTheme),
       routes: {
         '/news': (context) => const NewsDetailScreen(),
       },
@@ -41,8 +60,9 @@ class MyApp extends StatelessWidget {
 
 class HomeScreen extends StatefulWidget {
   final ValueChanged<bool> onSettingsChanged;
+  final ValueChanged<bool> onToggleTheme;
 
-  const HomeScreen({super.key, required this.onSettingsChanged});
+  const HomeScreen({super.key, required this.onSettingsChanged, required this.onToggleTheme});
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -85,110 +105,146 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: const Color.fromARGB(255, 255, 255, 255),
-        title: const Text(
+        iconTheme: IconThemeData(
+          color: Theme.of(context).brightness == Brightness.dark ? Colors.white : Colors.black,
+        ),
+        backgroundColor: Theme.of(context).brightness == Brightness.dark
+            ? Theme.of(context).appBarTheme.backgroundColor
+            : const Color.fromARGB(255, 255, 255, 255),
+        title: Text(
           'HOME',
-          style: TextStyle(color: Colors.black),
+          style: TextStyle(
+            color: Theme.of(context).brightness == Brightness.dark ? Colors.white : Colors.black,
+          ),
         ),
       ),
       drawer: Drawer(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Expanded(
-              child: ListView(
-                padding: EdgeInsets.zero,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.fromLTRB(16, 48, 16, 16),
-                    color: const Color.fromARGB(255, 255, 255, 255),
-                    alignment: Alignment.centerLeft,
-                    child: Row(
-                      children: [
-                        const CircleAvatar(
-                          radius: 24,
-                          backgroundColor: Colors.white,
-                          child: Icon(Icons.person, color: Color.fromARGB(255, 103, 104, 103)),
-                        ),
-                        const SizedBox(width: 12),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: const [
-                            Text('사용자 ', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-                            Text('user@email.com', style: TextStyle(fontSize: 12)),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Divider(),
-                  ExpansionTile(
-                    title: const Text(
-                      '자주 찾는 종목',
-                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
-                    ),
-                    children: recommendedStocks.map((stock) => ListTile(
-                      title: Text(stock),
-                      onTap: () {
-                        if (!recentStocks.contains(stock)) {
-                          setState(() {
-                            recentStocks.add(stock);
-                          });
-                        }
-                        Navigator.pop(context);
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => StockDetailScreen(
-                              stockName: stock,
-                              isFavorite: favoriteStocks.contains(stock),
-                              onToggleFavorite: () => toggleFavorite(stock),
+        child: Container(
+          color: Theme.of(context).scaffoldBackgroundColor,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: ListView(
+                  padding: EdgeInsets.zero,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.fromLTRB(16, 48, 16, 16),
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? Colors.grey[900]
+                          : const Color.fromARGB(255, 255, 255, 255),
+                      alignment: Alignment.centerLeft,
+                      child: Row(
+                        children: [
+                          CircleAvatar(
+                            radius: 24,
+                            backgroundColor: Theme.of(context).brightness == Brightness.dark
+                                ? Colors.grey[800]
+                                : Colors.white,
+                            child: Icon(
+                              Icons.person,
+                              color: Theme.of(context).brightness == Brightness.dark
+                                  ? Colors.white
+                                  : Color.fromARGB(255, 103, 104, 103),
                             ),
                           ),
-                        );
-                      },
-                    )).toList(),
-                  ),
-                  ExpansionTile(
-                    title: const Text(
-                      '즐겨찾는 종목',
-                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
-                    ),
-                    children: favoriteStocks.map((stock) => ListTile(
-                      leading: IconButton(
-                        icon: const Icon(Icons.star, color: Colors.amber),
-                        onPressed: () {
-                          setState(() {
-                            favoriteStocks.remove(stock);
-                          });
-                        },
+                          const SizedBox(width: 12),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '사용자 ',
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                  color: Theme.of(context).brightness == Brightness.dark
+                                      ? Colors.white
+                                      : Colors.black,
+                                ),
+                              ),
+                              Text(
+                                'user@email.com',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  color: Theme.of(context).brightness == Brightness.dark
+                                      ? Colors.white70
+                                      : Colors.black54,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
-                      title: Text(stock),
-                    )).toList(),
-                  ),
-                  const Divider(),
-                ],
-              ),
-            ),
-            Align(
-              alignment: Alignment.bottomRight,
-              child: ListTile(
-                leading: Icon(Icons.settings, color: Colors.grey),
-                title: Text('설정'),
-                onTap: () async {
-                  final result = await Navigator.push<bool>(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => SettingsScreen(initialDarkMode: Theme.of(context).brightness == Brightness.dark),
                     ),
-                  );
-                  if (result != null) {
-                    widget.onSettingsChanged(result);
-                  }
-                },
+                    const Divider(),
+                    ExpansionTile(
+                      title: const Text(
+                        '자주 찾는 종목',
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+                      ),
+                      children: recommendedStocks.map((stock) => ListTile(
+                        title: Text(stock),
+                        onTap: () {
+                          if (!recentStocks.contains(stock)) {
+                            setState(() {
+                              recentStocks.add(stock);
+                            });
+                          }
+                          Navigator.pop(context);
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => StockDetailScreen(
+                                stockName: stock,
+                                isFavorite: favoriteStocks.contains(stock),
+                                onToggleFavorite: () => toggleFavorite(stock),
+                              ),
+                            ),
+                          );
+                        },
+                      )).toList(),
+                    ),
+                    ExpansionTile(
+                      title: const Text(
+                        '즐겨찾는 종목',
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold),
+                      ),
+                      children: favoriteStocks.map((stock) => ListTile(
+                        leading: IconButton(
+                          icon: const Icon(Icons.star, color: Colors.amber),
+                          onPressed: () {
+                            setState(() {
+                              favoriteStocks.remove(stock);
+                            });
+                          },
+                        ),
+                        title: Text(stock),
+                      )).toList(),
+                    ),
+                    const Divider(),
+                  ],
+                ),
               ),
-            ),
-          ],
+              Align(
+                alignment: Alignment.bottomRight,
+                child: ListTile(
+                  leading: Icon(Icons.settings, color: Colors.grey),
+                  title: Text('설정'),
+                  onTap: () async {
+                    final result = await Navigator.push<bool>(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => SettingsScreen(onToggleTheme: widget.onToggleTheme),
+                      ),
+                    );
+                    if (result != null) {
+                      widget.onSettingsChanged(result);
+                    }
+                  },
+                ),
+              ),
+            ],
+          ),
         ),
       ),
       body: LayoutBuilder(
@@ -290,19 +346,31 @@ class _HomeScreenState extends State<HomeScreen> {
                         padding: const EdgeInsets.all(12),
                         margin: const EdgeInsets.symmetric(vertical: 12),
                         decoration: BoxDecoration(
-                          color: Colors.grey.shade100,
+                          color: Theme.of(context).cardColor,
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
+                            Text(
                               '오늘의 추천 종목',
-                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                              style: Theme.of(context).textTheme.titleMedium,
                             ),
                             const SizedBox(height: 8),
-                            ListTile(title: Text('현대모비스'), trailing: Icon(Icons.arrow_forward_ios, size: 16)),
-                            ListTile(title: Text('삼성전자'), trailing: Icon(Icons.arrow_forward_ios, size: 16)),
+                            ListTile(
+                              title: Text(
+                                '현대모비스',
+                                style: Theme.of(context).textTheme.bodyMedium,
+                              ),
+                              trailing: Icon(Icons.arrow_forward_ios, size: 16),
+                            ),
+                            ListTile(
+                              title: Text(
+                                '삼성전자',
+                                style: Theme.of(context).textTheme.bodyMedium,
+                              ),
+                              trailing: Icon(Icons.arrow_forward_ios, size: 16),
+                            ),
                           ]
                         ),
                       ),
@@ -310,15 +378,15 @@ class _HomeScreenState extends State<HomeScreen> {
                         padding: const EdgeInsets.all(12),
                         margin: const EdgeInsets.symmetric(vertical: 12),
                         decoration: BoxDecoration(
-                          color: const Color.fromARGB(255, 245, 245, 245),
+                          color: Theme.of(context).cardColor,
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
+                            Text(
                               '최근 본 종목',
-                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+                              style: Theme.of(context).textTheme.titleMedium,
                             ),
                             const SizedBox(height: 8),
                             ...recentStocks.map((stock) => ListTile(
@@ -341,6 +409,145 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
+
+class LoginScreen extends StatelessWidget {
+  final ValueChanged<bool> onToggleTheme;
+  const LoginScreen({super.key, required this.onToggleTheme});
+
+  @override
+  Widget build(BuildContext context) {
+    final formKey = GlobalKey<FormState>();
+    final TextEditingController emailController = TextEditingController();
+    final TextEditingController passwordController = TextEditingController();
+    final isDarkMode = Theme.of(context).brightness == Brightness.dark;
+
+    return Scaffold(
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
+      body: SafeArea(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(24, 94, 24, 50),
+            child: Form(
+              key: formKey,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    '주식 예측 앱',
+                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 48),
+                  TextFormField(
+                    controller: emailController,
+                    autovalidateMode: AutovalidateMode.onUserInteraction,
+                    decoration: InputDecoration(
+                      labelText: 'E-mail',
+                      prefixIcon: const Icon(Icons.email),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                      filled: true,
+                      errorStyle: TextStyle(
+                        color: Colors.red[700],
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(vertical: 18, horizontal: 16),
+                    ),
+                    validator: (value) {
+                      if (value == null || value.isEmpty) {
+                        return '이메일을 입력하세요';
+                      }
+                      if (!RegExp(r'^[^@]+@[^@]+\.[^@]+').hasMatch(value)) {
+                        return '올바른 이메일 형식이 아닙니다';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    controller: passwordController,
+                    autovalidateMode: AutovalidateMode.onUserInteraction,
+                    decoration: InputDecoration(
+                      labelText: 'Password',
+                      prefixIcon: const Icon(Icons.lock),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                      filled: true,
+                      errorStyle: TextStyle(
+                        color: Colors.red[700],
+                        fontWeight: FontWeight.bold,
+                        fontSize: 13,
+                      ),
+                      contentPadding: const EdgeInsets.symmetric(vertical: 18, horizontal: 16),
+                    ),
+                    obscureText: true,
+                    validator: (value) {
+                      if (value == null || value.isEmpty) {
+                        return '비밀번호를 입력하세요';
+                      }
+                      return null;
+                    },
+                  ),
+                  const SizedBox(height: 24),
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                    onPressed: () {
+                      if (formKey.currentState?.validate() ?? false) {
+                        Navigator.pushReplacement(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => HomeScreen(onSettingsChanged: (_) {}, onToggleTheme: onToggleTheme),
+                          ),
+                        );
+                      } else {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('입력한 정보를 확인해주세요')),
+                        );
+                      }
+                    },
+                    child: const Text('로그인', style: TextStyle(fontSize: 16)),
+                  ),
+                  const SizedBox(height: 20),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      TextButton(
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (_) => const SignupScreen()),
+                          );
+                        },
+                        child: const Text('회원가입'),
+                      ),
+                      const Text(' / '),
+                      TextButton(
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (_) => const IdPasswordRecoveryScreen()),
+                          );
+                        },
+                        child: const Text('비밀번호 찾기'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 24),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
 class StockDetailScreen extends StatefulWidget {
   final String stockName;
   final bool isFavorite;
@@ -359,6 +566,7 @@ class StockDetailScreen extends StatefulWidget {
 
 class _StockDetailScreenState extends State<StockDetailScreen> {
   late bool _isFavorite;
+  final bool isStockRising = true; // true면 상승, false면 하락
 
   @override
   void initState() {
@@ -405,12 +613,15 @@ class _StockDetailScreenState extends State<StockDetailScreen> {
             ),
             const SizedBox(height: 12),
             Row(
-              children: const [
-                Icon(Icons.trending_up, color: Colors.green),
-                SizedBox(width: 8),
+              children: [
+                Icon(
+                  isStockRising ? Icons.trending_up : Icons.trending_down,
+                  color: isStockRising ? Colors.green : Colors.red,
+                ),
+                const SizedBox(width: 8),
                 Text(
-                  '상승 확률: 83%',
-                  style: TextStyle(fontSize: 18),
+                  isStockRising ? '상승 예상' : '하락 예상',
+                  style: const TextStyle(fontSize: 18),
                 ),
               ],
             ),
@@ -488,191 +699,10 @@ class NewsDetailScreen extends StatelessWidget {
   }
 }
 
-class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
 
-  @override
-  State<LoginScreen> createState() => _LoginScreenState();
-}
-
-class _LoginScreenState extends State<LoginScreen> {
-  final TextEditingController emailController = TextEditingController();
-  final TextEditingController passwordController = TextEditingController();
-  final FocusNode emailFocus = FocusNode();
-  final FocusNode passwordFocus = FocusNode();
-
-  Future<void> _login() async {
-    final email = emailController.text;
-    final password = passwordController.text;
-
-    if (email.isEmpty || password.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('이메일과 비밀번호를 모두 입력하세요')),
-      );
-      return;
-    }
-
-    try {
-      await FirebaseAuth.instance.signInWithEmailAndPassword(
-        email: email,
-        password: password,
-      );
-      Navigator.pushReplacementNamed(context, '/home');
-    } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('로그인 실패: $e')),
-      );
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Log in'),
-        backgroundColor: Colors.redAccent,
-      ),
-      body: GestureDetector(
-        onTap: () {
-          FocusScope.of(context).unfocus(); // 키보드 닫기
-        },
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            children: [
-              const SizedBox(height: 60),
-              TextField(
-                controller: emailController,
-                focusNode: emailFocus,
-                decoration: const InputDecoration(
-                  labelText: 'Enter email',
-                  border: UnderlineInputBorder(),
-                ),
-                keyboardType: TextInputType.emailAddress,
-              ),
-              const SizedBox(height: 20),
-              TextField(
-                controller: passwordController,
-                focusNode: passwordFocus,
-                decoration: const InputDecoration(
-                  labelText: 'Enter password',
-                  border: UnderlineInputBorder(),
-                ),
-                obscureText: true,
-              ),
-              const SizedBox(height: 30),
-              ElevatedButton(
-                onPressed: _login,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color.fromARGB(255, 230, 210, 184),
-                  shape: const CircleBorder(),
-                  padding: const EdgeInsets.all(16),
-                ),
-                child: const Icon(Icons.arrow_forward),
-              ),
-              // 회원가입 버튼 추가
-              TextButton(
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const SignUpScreen()),
-                  );
-                },
-                child: const Text("계정이 없으신가요? 회원가입"),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// 회원가입 화면
-class SignUpScreen extends StatelessWidget {
-  const SignUpScreen({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final TextEditingController emailController = TextEditingController();
-    final TextEditingController passwordController = TextEditingController();
-
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Sign up'),
-        backgroundColor: const Color.fromARGB(255, 180, 209, 242),
-      ),
-      body: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          children: [
-            const SizedBox(height: 40),
-            TextField(
-              controller: emailController,
-              decoration: const InputDecoration(
-                labelText: 'Email',
-                border: UnderlineInputBorder(),
-              ),
-              keyboardType: TextInputType.emailAddress,
-            ),
-            const SizedBox(height: 20),
-            TextField(
-              controller: passwordController,
-              decoration: const InputDecoration(
-                labelText: 'Password',
-                border: UnderlineInputBorder(),
-              ),
-              obscureText: true,
-            ),
-            const SizedBox(height: 30),
-            ElevatedButton(
-              onPressed: () async {
-                final email = emailController.text;
-                final password = passwordController.text;
-
-                try {
-                  await FirebaseAuth.instance.createUserWithEmailAndPassword(
-                    email: email,
-                    password: password,
-                  );
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('회원가입 성공')),
-                  );
-                  Navigator.pop(context);
-                } catch (e) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(content: Text('회원가입 실패: $e')),
-                  );
-                }
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.orangeAccent,
-                padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 12),
-              ),
-              child: const Text('회원가입'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-class SettingsScreen extends StatefulWidget {
-  final bool initialDarkMode;
-  const SettingsScreen({super.key, required this.initialDarkMode});
-
-  @override
-  State<SettingsScreen> createState() => _SettingsScreenState();
-}
-
-class _SettingsScreenState extends State<SettingsScreen> {
-  bool isDark = false;
-
-  @override
-  void initState() {
-    super.initState();
-    isDark = widget.initialDarkMode;
-  }
+class SettingsScreen extends StatelessWidget {
+  final ValueChanged<bool> onToggleTheme;
+  const SettingsScreen({super.key, required this.onToggleTheme});
 
   @override
   Widget build(BuildContext context) {
@@ -680,36 +710,102 @@ class _SettingsScreenState extends State<SettingsScreen> {
       appBar: AppBar(title: const Text('설정')),
       body: ListView(
         children: [
-          SwitchListTile(
-            secondary: Icon(Icons.dark_mode),
-            title: Text('다크 모드'),
-            value: isDark,
-            onChanged: (value) {
-              setState(() {
-                isDark = value;
-              });
-              Navigator.pop(context, isDark);
-            },
-          ),
-          Divider(),
+          // 프로필 수정 섹션
           ListTile(
-            leading: Icon(Icons.login),
-            title: Text('로그인 / 로그아웃'),
-            subtitle: Text('계정 연결 또는 로그아웃'),
+            leading: const Icon(Icons.person),
+            title: const Text('프로필 수정'),
             onTap: () {
-              // TODO: 로그인/로그아웃 처리
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const EditProfileScreen()),
+              );
             },
           ),
-          Divider(),
+          const Divider(),
           SwitchListTile(
-            secondary: Icon(Icons.notifications_active),
-            title: Text('푸시 알림'),
-            value: true,
-            onChanged: (value) {
-              // TODO: 알림 on/off 처리
+            title: const Text('다크 모드'),
+            value: Theme.of(context).brightness == Brightness.dark,
+            onChanged: (bool value) {
+              onToggleTheme(value);
+            },
+          ),
+          const Divider(),
+          ListTile(
+            leading: const Icon(Icons.info_outline),
+            title: const Text('앱 정보'),
+            onTap: () {
+              showAboutDialog(
+                context: context,
+                applicationName: '주식 예측 앱',
+                applicationVersion: '1.0.0',
+                applicationLegalese: '© 2025 Capstone Team',
+              );
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.logout),
+            title: const Text('로그아웃'),
+            onTap: () {
+              Navigator.pushAndRemoveUntil(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => LoginScreen(onToggleTheme: onToggleTheme),
+                ),
+                (Route<dynamic> route) => false,
+              );
             },
           ),
         ],
+      ),
+    );
+  }
+}
+
+
+class EditProfileScreen extends StatelessWidget {
+  const EditProfileScreen({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final TextEditingController nameController = TextEditingController(text: '사용자');
+    final TextEditingController emailController = TextEditingController(text: 'user@email.com');
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('프로필 수정')),
+      body: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Column(
+          children: [
+            CircleAvatar(
+              radius: 40,
+              backgroundColor: Colors.grey[300],
+              child: const Icon(Icons.person, size: 40, color: Colors.white),
+            ),
+            const SizedBox(height: 24),
+            TextFormField(
+              controller: nameController,
+              decoration: InputDecoration(
+                labelText: '이름',
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+            ),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: emailController,
+              decoration: InputDecoration(
+                labelText: '이메일',
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+            ),
+            const SizedBox(height: 24),
+            ElevatedButton(
+              onPressed: () {
+                Navigator.pop(context);
+              },
+              child: const Text('저장'),
+            ),
+          ],
+        ),
       ),
     );
   }
