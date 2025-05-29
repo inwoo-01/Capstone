@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "930547284978",
+    "project_id": "stock-predictor-2025",
+    "storage_bucket": "stock-predictor-2025.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:930547284978:android:8382ddd7f91dd09f1a096b",
+        "android_client_info": {
+          "package_name": "com.example.stockpredictor"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC2RMbQWdz5poLdynwjk4z7e15pfsa9khM"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
