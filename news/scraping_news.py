@@ -496,8 +496,6 @@ if __name__ == "__main__":
     # end_date = datetime(2022, 12, 31)
     # link_collector.collect_links_by_date_range(start_date, end_date)
     
-    # ⭐ 기간 설정 잘못함. 2024년 1월부터 6월까지 수집해야 함. + 2022년 전체
-    
     # 본문 수집 (정적/동적 모드 선택 가능)
     for month in range(1, 7):  # 7월부터 12월까지
         print(f"\n{'='*50}")
@@ -517,3 +515,5 @@ if __name__ == "__main__":
         print(f"\n{'='*50}")
         print(f"✅ {month}월 데이터 수집 완료")
         print(f"{'='*50}\n")
+
+        # test
