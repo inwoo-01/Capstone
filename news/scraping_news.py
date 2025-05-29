@@ -515,3 +515,5 @@ if __name__ == "__main__":
         print(f"\n{'='*50}")
         print(f"✅ {month}월 데이터 수집 완료")
         print(f"{'='*50}\n")
+
+        # test
