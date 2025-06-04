@@ -25,8 +25,10 @@ def sort_and_split_news_links(input_file, output_dir):
     print("📊 날짜 기준 정렬 중...")
     df_sorted = df.sort_values('date')
     
+    year = input_file.split('_')[-1].split('.')[0]
+
     # 정렬된 전체 데이터 저장 (원본 파일과 같은 위치에)
-    sorted_file = os.path.join(os.path.dirname(input_file), 'news_links_sorted_2024.csv')
+    sorted_file = os.path.join(os.path.dirname(input_file), f'news_links_sorted_{year}.csv')
     df_sorted.to_csv(sorted_file, index=False)
     print(f"✅ 정렬 완료: {sorted_file}에 저장되었습니다.")
     
@@ -56,6 +58,6 @@ if __name__ == "__main__":
     # sort_and_split_news_links(input_file, output_dir)
     
     # 2024년 데이터 처리
-    input_file = 'data/keyword_news/XLF/XLF_content_2022.csv'
-    output_dir = 'data/keyword_news/XLF/raw_news/2022'
+    input_file = 'data/keyword_news/QQQ/QQQ_content_2024.csv'
+    output_dir = 'data/keyword_news/QQQ/raw_news/2024'
     sort_and_split_news_links(input_file, output_dir) 
