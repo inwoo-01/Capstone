@@ -17,6 +17,7 @@ import csv
 import os
 import logging
 from selenium.common.exceptions import TimeoutException, WebDriverException
+import pandas as pd
 
 # 로깅 설정
 logging.getLogger('selenium').setLevel(logging.ERROR)
@@ -239,6 +240,11 @@ class ContentCollector(BaseCollector):
         
         # 대괄호로 둘러싸인 언론사 이름과 편집자주 제거
         text = re.sub(r'^\[[^\]]*(?:뉴스|편집자주)\]', '', text)
+        text = re.sub(r'^\[[^\]]*\]', '', text)  # 대괄호로 둘러싸인 모든 언론사 이름 제거
+        text = re.sub(r'\[[^\]]*\]', '', text)   # 본문 중간에 있는 언론사 이름도 제거
+        
+        # 특수 기호 제거
+        text = re.sub(r'[■▲◆●○◎◇□△▽※]', '', text)  # 특수 기호 제거
         
         # 연속된 큰따옴표를 하나로 정리
         text = re.sub(r'""+', '"', text)
@@ -499,23 +505,32 @@ if __name__ == "__main__":
     # ⭐ 기간 설정 완료
     
     # 본문 수집 (정적/동적 모드 선택 가능)
-    for month in range(7, 13):  # 7월부터 12월까지
-        print(f"\n{'='*50}")
-        print(f"📅 {month}월 데이터 수집 시작")
-        print(f"{'='*50}\n")
+    # for month in range(1, 7):  # 7월부터 12월까지
+    #     print(f"\n{'='*50}")
+    #     print(f"📅 {month}월 데이터 수집 시작")
+    #     print(f"{'='*50}\n")
         
-        content_collector = ContentCollector(
-            input_filename=f'data/global_economy/raw_news/2024/news_content_2024-{month:02d}.csv',
-            output_filename=f'data/global_economy/raw_news/2024/news_content_2024-{month:02d}.csv'
-        )
+    #     content_collector = ContentCollector(
+    #         input_filename=f'data/global_economy/raw_news/2024/news_content_2024-{month:02d}.csv',
+    #         output_filename=f'data/global_economy/raw_news/2024/news_content_2024-{month:02d}.csv'
+    #     )
         
-        # 정적 모드로 설정 (기본값은 동적 모드)
-        content_collector.set_static_mode(True)
+    #     # 정적 모드로 설정 (기본값은 동적 모드)
+    #     content_collector.set_static_mode(True)
         
-        content_collector.process_news_content()
+    #     content_collector.process_news_content()
         
-        print(f"\n{'='*50}")
-        print(f"✅ {month}월 데이터 수집 완료")
-        print(f"{'='*50}\n")
+    #     print(f"\n{'='*50}")
+    #     print(f"✅ {month}월 데이터 수집 완료")
+    #     print(f"{'='*50}\n")
 
-        # test
+    
+    content_collector = ContentCollector(
+        input_filename='data/keyword_news/QQQ/QQQ_links_2024.csv',
+        output_filename='data/keyword_news/QQQ/QQQ_content_2024.csv'
+    )
+
+    content_collector.set_static_mode(True)
+    content_collector.process_news_content()
+
+    # test
