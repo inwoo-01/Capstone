@@ -17,6 +17,10 @@ def sort_and_split_news_links(input_file, output_dir):
     print(f"📖 {input_file} 파일 읽는 중...")
     df = pd.read_csv(input_file)
     
+    # 날짜 형식 변환 (YYYY.MM.DD -> YYYYMMDD)
+    print("📅 날짜 형식 변환 중...")
+    df['date'] = df['date'].str.replace('.', '')
+    
     # 날짜 기준으로 정렬
     print("📊 날짜 기준 정렬 중...")
     df_sorted = df.sort_values('date')
@@ -52,6 +56,6 @@ if __name__ == "__main__":
     # sort_and_split_news_links(input_file, output_dir)
     
     # 2024년 데이터 처리
-    input_file = 'data/global_economy/raw_news/news_links_2024.csv'
-    output_dir = 'data/global_economy/raw_news/2024'
+    input_file = 'data/keyword_news/XLF/XLF_content_2022.csv'
+    output_dir = 'data/keyword_news/XLF/raw_news/2022'
     sort_and_split_news_links(input_file, output_dir) 
