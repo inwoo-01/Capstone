@@ -202,61 +202,79 @@ class ContentCollector(BaseCollector):
 
     def clean_content(self, content):
         if not content:
+            print("❌ clean_content: content가 None입니다")
             return None
 
         print("✅ clean_content: 본문 태그 정리 시작")
+        print(content)
         
-        # 기사 내용 요약 제거
-        for div in content.find_all('div', style=lambda x: x and 'border:1px solid #ca7f8d' in x):
-            div.decompose()
-        
-        for tag in content.find_all('strong', class_='media_end_summary'):
-            tag.decompose()
-        for tag in content.find_all('span', class_='end_photo_org'):
-            tag.decompose()
-        for tag in content.find_all(['table', 'script', 'style', 'aside', 'footer', 'em', 'img']):
-            tag.decompose()
-        for tag in content.find_all('span', attrs={'data-lang': 'en'}):
-            tag.unwrap()
+        try:
+            # 기사 내용 요약 제거
+            for div in content.find_all('div', style=lambda x: x and 'border:1px solid #ca7f8d' in x):
+                div.decompose()
+            
+            for tag in content.find_all('strong', class_='media_end_summary'):
+                tag.decompose()
+            for tag in content.find_all('span', class_='end_photo_org'):
+                tag.decompose()
+            for tag in content.find_all(['table', 'script', 'style', 'aside', 'footer', 'em', 'img']):
+                tag.decompose()
+            for tag in content.find_all('span', attrs={'data-lang': 'en'}):
+                tag.unwrap()
 
-        # br 태그는 명시적으로 줄바꿈으로 대체
-        for br in content.find_all('br'):
-            br.replace_with('enter')
+            # br 태그는 명시적으로 줄바꿈으로 대체
+            for br in content.find_all('br'):
+                br.replace_with('enter')
 
-        # 모든 텍스트 노드를 하나로 붙이고, 중간의 불필요한 \n 제거
-        text = content.get_text(separator='', strip=True)
-        
-        text = text.replace('enter', '\n')
-        
-        # 출처 및 기자 정보 제거
-        text = re.sub(r'【[^】]*】', '', text)
-        text = re.sub(r'\([^)]*=[^)]*(?:기자|디자이너|특파원)[^)]*\)', '', text)
-        text = re.sub(r'\[[^]]*=[^]]*(?:기자|특파원)\]', '', text)
-        text = re.sub(r'\[[^\]]*(?:기자|특파원|디자이너)\]', '', text)
-        text = re.sub(r'\[[^=]*=[^]]+\]', '', text)
-        text = re.sub(r'(?:\s|\n)[가-힣]+\s+(?:기자|특파원|디자이너)\s*=\s*', '', text)
-        text = re.sub(r'[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+', '', text)
-        text = re.sub(r'\([^=]*=[^)]*\)', '', text)
-        
-        # 대괄호로 둘러싸인 언론사 이름과 편집자주 제거
-        text = re.sub(r'^\[[^\]]*(?:뉴스|편집자주)\]', '', text)
-        text = re.sub(r'^\[[^\]]*\]', '', text)  # 대괄호로 둘러싸인 모든 언론사 이름 제거
-        text = re.sub(r'\[[^\]]*\]', '', text)   # 본문 중간에 있는 언론사 이름도 제거
-        
-        # 특수 기호 제거
-        text = re.sub(r'[■▲◆●○◎◇□△▽※]', '', text)  # 특수 기호 제거
-        
-        # 연속된 큰따옴표를 하나로 정리
-        text = re.sub(r'""+', '"', text)
-        
-        # 연속된 줄바꿈 처리 및 공백 정리 (마지막에 한 번만 수행)
-        text = re.sub(r'\n\s*\n', '\n', text)
-        text = re.sub(r' +', ' ', text)  # 연속된 공백 하나로
-        
-        # 각 줄의 앞뒤 공백 제거
-        text = '\n'.join(line.strip() for line in text.splitlines())
-        
-        return text
+            # 모든 텍스트 노드를 하나로 붙이고, 중간의 불필요한 \n 제거
+            text = content.get_text(separator='', strip=True)
+            
+            if not text:  # 텍스트가 비어있는 경우
+                print("❌ 텍스트 추출 실패: 빈 텍스트")
+                return None
+            
+            # text.re.sub(r'━', 'enter', text)
+                
+            print(f"✅ 초기 텍스트 추출 성공 (길이: {len(text)}자)")
+            text = text.replace('enter', '\n')
+            
+            # 출처 및 기자 정보 제거
+            text = re.sub(r'【[^】]*】', '', text)  # 【】로 둘러싸인 텍스트
+            text = re.sub(r'\([^)]*=[^)]*(?:기자|디자이너|특파원)[^)]*\)', '', text)  # (기자=이름) 형식
+            text = re.sub(r'\[[^]]*=[^]]*(?:기자|특파원)\]', '', text)  # [기자=이름] 형식
+            text = re.sub(r'\[[^\]]*(?:기자|특파원|디자이너)\]', '', text)  # [이름 기자] 형식
+            text = re.sub(r'\[[^=]*=[^]]+\]', '', text)  # [이름=값] 형식
+            text = re.sub(r'(?:\s|\n)[가-힣]+\s+(?:기자|특파원|디자이너)\s*=\s*', '', text)  # 이름 기자= 형식
+            text = re.sub(r'[a-zA-Z0-9_.+-]+@[a-zA-Z0-9-]+\.[a-zA-Z0-9-.]+', '', text)  # 이메일 주소
+            
+            # 대괄호로 둘러싸인 언론사 이름과 편집자주 제거 (더 보수적으로 수정)
+            text = re.sub(r'^\[[^\]]*(?:뉴스|편집자주)\]', '', text)  # 시작 부분의 [뉴스] 또는 [편집자주]
+            text = re.sub(r'^\[[^\]]*\]', '', text)  # 시작 부분의 대괄호로 둘러싸인 텍스트
+            text = re.sub(r'\n\[[^\]]*\]', '', text)  # 줄 시작 부분의 대괄호로 둘러싸인 텍스트
+            
+            # 특수 기호 제거
+            text = re.sub(r'[■▲◆●○◎◇□△▽※▶]', '', text)  # 특수 기호 제거
+            
+            # 연속된 큰따옴표를 하나로 정리
+            text = re.sub(r'""+', '"', text)
+            
+            # 연속된 줄바꿈 처리 및 공백 정리 (마지막에 한 번만 수행)
+            text = re.sub(r'\n\s*\n', '\n', text)
+            text = re.sub(r' +', ' ', text)  # 연속된 공백 하나로
+            
+            # 각 줄의 앞뒤 공백 제거
+            text = '\n'.join(line.strip() for line in text.splitlines())
+            
+            if not text:  # 최종 정제 후 텍스트가 비어있는 경우
+                print("❌ 텍스트 정제 실패: 최종 텍스트가 비어있음")
+                return None
+                
+            print(f"✅ 최종 텍스트 정제 성공 (길이: {len(text)}자)")
+            return text
+            
+        except Exception as e:
+            print(f"❌ 텍스트 정제 중 오류 발생: {str(e)}")
+            return None
 
     def get_news(self, url):
         if self.use_static:
@@ -392,14 +410,21 @@ class ContentCollector(BaseCollector):
             driver.quit()
 
     def process_single_news(self, row):  # 단일 뉴스 처리
-        date, url = row
-        print(f"처리 중: {url}")
-        
-        news_data = self.get_news(url)
-        if news_data:
-            print(f"처리 완료: {url}")
-            return [date, url, news_data['title'], news_data['content']]
-        return [date, url, '', '']  # 처리 실패시 빈 문자열 반환
+        try:
+            date, url = row
+            print(f"처리 중: {url}")
+            
+            news_data = self.get_news(url)
+            if news_data and news_data.get('title') and news_data.get('content'):
+                print(f"처리 완료: {url}")
+                return [date, url, news_data['title'], news_data['content']]
+            else:
+                print(f"❌ 데이터 추출 실패: {url}")
+                return [date, url, '', '']
+                
+        except Exception as e:
+            print(f"❌ URL 처리 중 오류 발생: {str(e)}")
+            return [row[0] if len(row) > 0 else '', row[1] if len(row) > 1 else '', '', '']
 
     def prepare_content_file(self):
         if os.path.exists(self.filename):  # 파일이 있을 때 초기화 X
@@ -523,12 +548,13 @@ if __name__ == "__main__":
     #     print(f"{'='*50}\n")
 
     
-    content_collector = ContentCollector(
-        input_filename='data/keyword_news/QQQ/QQQ_links_2024.csv',
-        output_filename='data/keyword_news/QQQ/QQQ_content_2024.csv'
-    )
+    # content_collector = ContentCollector(
+    #     input_filename='data/keyword_news/XLF/XLF_links_2024.csv',
+    #     output_filename='data/keyword_news/XLF/XLF_content_2024.csv'
+    # )
 
-    content_collector.set_static_mode(True)
-    content_collector.process_news_content()
+    # content_collector.set_static_mode(True)
+    # content_collector.process_news_content()
 
     # test
+    pass
