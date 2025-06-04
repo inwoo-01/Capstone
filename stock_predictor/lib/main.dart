@@ -32,22 +32,44 @@ class MyApp extends StatelessWidget {
     return MaterialApp(
       title: '주식 예측',
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color.fromARGB(255, 143, 143, 143)),
-        useMaterial3: true,
         brightness: Brightness.light,
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: Colors.blueGrey,
+          brightness: Brightness.light,
+        ),
+        scaffoldBackgroundColor: Colors.white,
+        appBarTheme: const AppBarTheme(
+          backgroundColor: Colors.white,
+          foregroundColor: Colors.black,
+          iconTheme: IconThemeData(color: Colors.black),
+        ),
+        textTheme: const TextTheme(
+          bodyMedium: TextStyle(color: Colors.black87),
+          titleMedium: TextStyle(color: Colors.black),
+          headlineMedium: TextStyle(color: Colors.black, fontWeight: FontWeight.bold),
+        ),
+        cardColor: Color(0xFFF5F5F5),
+        useMaterial3: true,
       ),
       darkTheme: ThemeData(
         brightness: Brightness.dark,
         colorScheme: ColorScheme.fromSeed(
-          seedColor: Color.fromARGB(255, 143, 143, 143),
+          seedColor: Colors.blueGrey,
           brightness: Brightness.dark,
         ),
-        useMaterial3: true,
-        appBarTheme: AppBarTheme(
-          backgroundColor: Colors.black,
-          foregroundColor: Colors.white,
-        ),
         scaffoldBackgroundColor: Color(0xFF121212),
+        appBarTheme: const AppBarTheme(
+          backgroundColor: Color(0xFF1F1F1F),
+          foregroundColor: Colors.white,
+          iconTheme: IconThemeData(color: Colors.white),
+        ),
+        textTheme: const TextTheme(
+          bodyMedium: TextStyle(color: Colors.white70),
+          titleMedium: TextStyle(color: Colors.white),
+          headlineMedium: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        ),
+        cardColor: Color(0xFF1E1E1E),
+        useMaterial3: true,
       ),
       themeMode: themeMode,
       home: LoginScreen(onToggleTheme: onToggleTheme),
